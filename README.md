@@ -253,7 +253,8 @@ npm run dev
 | 命令 / 脚本 | 说明 |
 | --- | --- |
 | `npm run dev` / `npm run dev:lan` | 启动本地开发服务器 / 暴露局域网地址供平板真机调试 |
-| `npm run build` / `npm run build:preview` | 类型检查并构建前端静态包至 `dist/` |
+| `npm run build` | 构建支持账号登录和同步的正式版至 `dist/` |
+| `npm run build:preview` | 构建以访客身份运行的纯静态预览版至 `dist/` |
 | `npm run build:dict` / `npm run build:roots` | 从开源 ECDICT 生成首字母词典分片 / 从 OpenEtymology 构建词根树 |
 | `npm run build:context-phrases` | 构建常见短语与固定词伙识别索引 |
 | `npm run check:papers` / `npm run thumbs` | 校验本机导入文档的数据格式并生成本地 `index.json` 与缩略图 |
@@ -267,7 +268,7 @@ python3 server/agent_server.py set-password   # 首次运行：设置 /admin 管
 python3 server/agent_server.py serve          # 启动轻量后端（默认监听 127.0.0.1:8787）
 ```
 
-通过 Nginx 将 `/api/agent/`、`/api/auth/`、`/api/sync/`、`/api/admin/` 与 `/admin` 反向代理至 `127.0.0.1:8787`（参考 [`deploy/nginx.conf`](deploy/nginx.conf) 与 [`deploy/yingyu-agent.service`](deploy/yingyu-agent.service)），访问 `/admin` 配置任意 OpenAI 兼容接口（DeepSeek、Gemini、OpenAI、Qwen 等）即可。
+使用 `npm run build` 构建正式版。在站点的反向代理中，将 `/api/agent/`、`/api/auth/`、`/api/sync`、`/api/admin/` 与 `/admin` 转发至 `127.0.0.1:8787`。参考 [Nginx 站点配置](deploy/nginx-cn/yingyu-site.conf) 和 [systemd 服务配置](deploy/yingyu-agent.service)。部署后可在「设置 → 账号」登录并同步学习进度，也可访问 `/admin` 配置 OpenAI 兼容模型。
 
 > [!WARNING]
 > 公网部署个人实例时请务必在 `/admin` 中启用**设备激活码**或在网关层配置访问控制，并且**切勿在公开实例上托管或公开传播任何受版权保护的第三方试题、题库或音频资料**。

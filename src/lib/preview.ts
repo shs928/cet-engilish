@@ -3,7 +3,7 @@
  * 页面里所有 /api/ 请求在浏览器里就地处理。Agent 用学习者自己在设置里填的 OpenAI 兼容接口，
  * 浏览器直接调（Key 只存在本机）；没填就回一段演示回答。系统提示词和工具定义构建时从 server/agent_server.py 导出。
  */
-export const IS_PREVIEW = import.meta.env.VITE_PREVIEW === "1";
+export const IS_PREVIEW = import.meta.env.MODE === "preview";
 
 export type PreviewModel = { base_url: string; api_key: string; model: string };
 export const PREVIEW_MODEL_KEY = "yz-preview-model";
