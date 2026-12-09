@@ -194,11 +194,11 @@ export function IeltsPapersView({ exam }: { exam: IeltsExamId }) {
       ) : (
         <div className="space-y-6">
           {groups.map(([gKey, grp]) => (
-            <section key={gKey} className="grid grid-cols-[44px_minmax(0,1fr)]">
-              <StickyTab vertical className="sticky top-6 mt-3 self-start">
+            <section key={gKey} className="lg:grid lg:grid-cols-[44px_minmax(0,1fr)]">
+              <StickyTab vertical className="sticky top-6 mt-3 hidden self-start lg:inline-flex">
                 <span className="num text-[14px] font-semibold">{grp.tag}</span>
               </StickyTab>
-              <div className="rounded-[14px] rounded-tl-[4px] bg-[var(--paper-200)]/60 p-4 shadow-[inset_0_1px_2px_rgba(28,35,48,0.06)]">
+              <div className="min-w-0 rounded-[14px] bg-[var(--paper-200)]/60 p-2.5 shadow-[inset_0_1px_2px_rgba(28,35,48,0.06)] sm:p-4 lg:rounded-tl-[4px]">
                 <h3 className="mb-3 px-1 text-[15px] font-semibold text-[var(--ink-700)]">{grp.label}</h3>
                 <div className="grid gap-3 md:grid-cols-2">
                   {grp.list.map((entry) => {

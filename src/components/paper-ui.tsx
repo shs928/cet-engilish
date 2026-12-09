@@ -171,24 +171,34 @@ export function Punch({ className }: { className?: string }) {
   );
 }
 
-/** 滚动时看现在读到哪一年（顶边过了 140px 的最后一个） */
-/** 年份索引点一下：页内平滑滚过去，不改地址栏（改 #hash 会触发路由跳转，平板上会弹回顶部） */
-export function jumpToYear(e: { preventDefault(): void }, year: number) {
-  e.preventDefault();
-  document.getElementById(`y${year}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+interface PaperIndexEntry {
+  id: string;
+  label: string | number;
+  short?: string;
 }
 
-export function useCurrentYear(years: number[]) {
-  const [cur, setCur] = useState<number | undefined>(years[0]);
-  const key = years.join(",");
+/** 窄屏用顶部选择器跳转，宽屏用右侧年份索引。 */
+export function PaperGroups({ entries, label = "跳到年份", indexAfter = 6, children }: {
+  entries: PaperIndexEntry[];
+  label?: string;
+  indexAfter?: number;
+  children: ReactNode;
+}) {
+  const [currentId, setCurrentId] = useState(entries[0]?.id);
+  const key = entries.map(({ id }) => id).join(",");
   useEffect(() => {
+    if (!key) return;
+    const ids = key.split(",");
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
       raf = requestAnimationFrame(() => {
-        let c = years[0];
-        for (const y of years) if ((document.getElementById(`y${y}`)?.getBoundingClientRect().top ?? Infinity) <= 140) c = y;
-        setCur(c);
+        let current = ids[0];
+        for (const id of ids) {
+          if ((document.getElementById(id)?.getBoundingClientRect().top ?? Infinity) > 140) break;
+          current = id;
+        }
+        setCurrentId(current);
       });
     };
     onScroll();
@@ -197,8 +207,68 @@ export function useCurrentYear(years: number[]) {
       cancelAnimationFrame(raf);
       removeEventListener("scroll", onScroll);
     };
-    // key 概括了 years
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
-  return cur;
+
+  const active = entries.some(({ id }) => id === currentId) ? currentId : entries[0]?.id;
+  const showRail = entries.length > indexAfter;
+
+  return (
+    <div className={cn(showRail && "lg:grid lg:grid-cols-[minmax(0,1fr)_52px] lg:gap-4")}>
+      {entries.length > 1 && (
+        <label className="sticky top-[calc(var(--memdb-h)+env(safe-area-inset-top))] z-20 mb-3 flex items-center gap-3 bg-[var(--paper-100)] py-2 lg:hidden">
+          <span className="shrink-0 text-[13px] font-medium text-[var(--ink-700)]">{label}</span>
+          <select
+            value={active}
+            onChange={(e) => {
+              const id = e.target.value;
+              setCurrentId(id);
+              document.getElementById(id)?.scrollIntoView({ block: "start" });
+            }}
+            className="min-h-11 min-w-0 flex-1 rounded-[10px] border border-[var(--line)] bg-white px-3 text-[16px] font-medium"
+          >
+            {entries.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
+          </select>
+        </label>
+      )}
+      <div className="min-w-0 space-y-5 lg:space-y-6">{children}</div>
+      {showRail && (
+        <nav aria-label={label} className="sticky top-8 hidden max-h-[calc(100dvh-4rem)] flex-col gap-0.5 self-start overflow-y-auto overscroll-contain lg:flex">
+          {entries.map(({ id, label, short }) => (
+            <a
+              key={id}
+              href={`#${id}`}
+              onClick={(e) => {
+                e.preventDefault();
+                const behavior = matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth";
+                document.getElementById(id)?.scrollIntoView({ behavior, block: "start" });
+              }}
+              aria-current={active === id ? "true" : undefined}
+              className={cn(
+                "num relative flex h-10 shrink-0 items-center justify-center rounded-[8px] text-[13px] transition-colors",
+                active === id
+                  ? "bg-white text-[var(--ink)] shadow-[var(--elev-1)] before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-[var(--blue)]"
+                  : "text-[var(--ink-500)] hover:text-[var(--ink)]",
+              )}
+            >
+              {short ?? label}
+            </a>
+          ))}
+        </nav>
+      )}
+    </div>
+  );
+}
+
+export function PaperGroup({ id, tab, heading, className, children }: { id: string; tab: string | number; heading?: string; className?: string; children: ReactNode }) {
+  return (
+    <section id={id} className="scroll-mt-[calc(4.25rem+var(--memdb-h)+env(safe-area-inset-top))] lg:grid lg:scroll-mt-6 lg:grid-cols-[36px_minmax(0,1fr)]">
+      <StickyTab vertical className="sticky top-6 mt-3 hidden self-start lg:inline-flex">
+        <span className="num text-[16px] tracking-[0.04em]">{tab}</span>
+      </StickyTab>
+      {heading && <h2 className="mb-2 px-1 text-[16px] font-semibold text-[var(--ink-700)] lg:hidden">{heading}</h2>}
+      <div className={cn("min-w-0 rounded-[14px] bg-[var(--paper-200)]/60 p-2.5 shadow-[inset_0_1px_2px_rgba(28,35,48,0.06)] sm:p-4 lg:rounded-tl-[4px]", className)}>
+        {children}
+      </div>
+    </section>
+  );
 }

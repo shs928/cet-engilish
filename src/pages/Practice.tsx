@@ -10,7 +10,7 @@ import { getTargetMeta, normalizeTargetExam, resolveTargetExam } from "@/lib/tar
 import { cn, timeAgo } from "@/lib/utils";
 import { Button, EmptyState, LoadingBlock, PageHeader, Segmented } from "@/components/ui";
 import { KIND_PIXELS, PixelIcon } from "@/components/PixelIcon";
-import { Bubbles, PaperThumb, StickyTab, jumpToYear, useCurrentYear } from "@/components/paper-ui";
+import { Bubbles, PaperGroup, PaperGroups, PaperThumb } from "@/components/paper-ui";
 import { IeltsPracticeView } from "@/ielts/components/IeltsPracticeView";
 
 const SUBJECTIVE = new Set<SectionKind>(["translation", "writing"]);
@@ -95,8 +95,6 @@ export function PracticePage() {
     if (h?.half !== half) y.halves.push((h = { half, rows: [] }));
     h.rows.push(r);
   }
-  const showIndex = years.length > 6;
-  const curYear = useCurrentYear(years.map((y) => y.year));
   const count = (s: Status) => (s === "all" ? rows.length : rows.filter((r) => statusOf(r.attempt) === s).length);
 
   const chooseKind = (k: SectionKind) => {
@@ -128,7 +126,7 @@ export function PracticePage() {
 
           {/* 文具盒：每种题型一格——图标、名称、已练几篇、正确率（答够 5 题才显示）。选中的一格抬起来，左边一道品牌蓝 */}
           {kinds.length > 0 && (
-            <div className="mb-9 grid grid-cols-2 gap-5 lg:grid-cols-3">
+            <div className="mb-7 grid grid-cols-2 gap-3 sm:mb-9 sm:gap-5 lg:grid-cols-3">
               {kinds.map((k) => {
                 const st = stats?.find((s) => s.kind === k);
                 const all = rowsOf(k);
@@ -144,19 +142,19 @@ export function PracticePage() {
                     onClick={() => chooseKind(k)}
                     onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && chooseKind(k)}
                     className={cn(
-                      "card card-press relative flex items-center gap-4 overflow-hidden p-5 sm:p-6",
+                      "card card-press relative flex items-center gap-2 overflow-hidden p-3 sm:gap-4 sm:p-6",
                       active && "shadow-[inset_0_0_0_2px_var(--blue),var(--elev-2)]",
                     )}
                   >
                     <PixelIcon name={KIND_PIXELS[k]} size={36} />
                     <div className="min-w-0 flex-1">
-                      <div className="text-[18px] leading-6 font-semibold">{kindName(k, exam)}</div>
+                      <div className="text-[15px] leading-5 font-semibold sm:text-[18px] sm:leading-6">{kindName(k, exam)}</div>
                       <div className="mt-0.5 text-[13px] text-[var(--ink-500)]">
                         已练 <span className="num text-[var(--ink-700)]">{practiced}</span>/{all.length}
                       </div>
                     </div>
                     {!SUBJECTIVE.has(k) && acc !== null && (
-                      <div className="num flex-none text-[28px] leading-8" title={`正确率：答对 ${st!.correct} / ${st!.total} 题（含整套模考）`}>
+                      <div className="num flex-none text-[20px] leading-8 sm:text-[28px]" title={`正确率：答对 ${st!.correct} / ${st!.total} 题（含整套模考）`}>
                         {acc}
                         <span className="text-[15px]">%</span>
                       </div>
@@ -170,7 +168,7 @@ export function PracticePage() {
           {kind && (
             <section>
               <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
-                <div className="flex items-center gap-4">
+                <div className="flex flex-wrap items-center gap-2.5 sm:gap-4">
                   <h2 className="t-h2">{kindName(kind, exam)}</h2>
                   <Button size="sm" onClick={() => pick(kind)}>
                     <Shuffle className="size-4" /> 来一篇
@@ -194,69 +192,42 @@ export function PracticePage() {
                 </div>
               </div>
               {!shown.length && <p className="py-10 text-center text-[14px] text-[var(--ink-500)]">没有符合条件的篇目</p>}
-              <div className={cn(showIndex && "grid grid-cols-[minmax(0,1fr)_48px] gap-4")}>
-                <div className="space-y-6">
-                  {years.map(({ year, halves }) => (
-                    <section key={year} id={`y${year}`} className="grid scroll-mt-6 grid-cols-[36px_minmax(0,1fr)]">
-                      <StickyTab vertical className="sticky top-6 mt-3 self-start">
-                        <span className="num text-[16px] tracking-[0.04em]">{year}</span>
-                      </StickyTab>
-                      <div className="space-y-4 rounded-[14px] rounded-tl-[4px] bg-[var(--paper-200)]/60 p-4 shadow-[inset_0_1px_2px_rgba(28,35,48,0.06)]">
-                        {halves.map(({ half, rows }) => (
-                          <div key={half}>
-                            {half > 0 && <h3 className="mb-2 px-1 text-[14px] font-semibold text-[var(--ink-700)]">{half === 1 ? "上半年" : "下半年"}</h3>}
-                            <div className="card divide-y divide-[var(--line-soft)] p-1.5">
-                              {rows.map((row) => {
-                                const { paper, section, attempt } = row;
-                                const action = !attempt ? "开始" : attempt.submittedAt ? "查看" : "继续";
-                                return (
-                                  <Link
-                                    key={`${paper.id}-${section.id}`}
-                                    to={startPath(row)}
-                                    className="group flex min-h-[52px] items-center gap-4 rounded-[8px] px-3 py-2 transition-colors duration-[var(--dur-fast)] hover:bg-[var(--paper-50)]"
-                                  >
-                                    <PaperThumb id={paper.id} width={24} />
-                                    <div className="min-w-0 flex-1">
-                                      <div className="truncate text-[14px] font-semibold">{sittingName(paper)}</div>
-                                      <div className="mt-0.5 truncate text-[13px] text-[var(--ink-500)]">{[section.part, section.subtitle, `${section.questionCount} 题`, kind === "listening" && paper.hasAudio && "含录音"].filter(Boolean).join(" · ")}</div>
-                                    </div>
-                                    <div className="flex flex-none justify-end">
-                                      <Status row={row} />
-                                    </div>
-                                    <span className="inline-flex w-14 flex-none items-center justify-end gap-1 text-[13px] font-medium text-[var(--blue)]">
-                                      {action} <ArrowRight className="size-3.5 transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5" />
-                                    </span>
-                                  </Link>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        ))}
+              <PaperGroups entries={years.map(({ year }) => ({ id: `y${year}`, label: year }))}>
+                {years.map(({ year, halves }) => (
+                  <PaperGroup key={year} id={`y${year}`} tab={year} heading={`${year} 年`} className="space-y-4">
+                    {halves.map(({ half, rows }) => (
+                      <div key={half}>
+                        {half > 0 && <h3 className="mb-2 px-1 text-[14px] font-semibold text-[var(--ink-700)]">{half === 1 ? "上半年" : "下半年"}</h3>}
+                        <div className="card divide-y divide-[var(--line-soft)] p-1.5">
+                          {rows.map((row) => {
+                            const { paper, section, attempt } = row;
+                            const action = !attempt ? "开始" : attempt.submittedAt ? "查看" : "继续";
+                            return (
+                              <Link
+                                key={`${paper.id}-${section.id}`}
+                                to={startPath(row)}
+                                className="group flex min-h-[52px] items-center gap-2 rounded-[8px] px-2 py-2 transition-colors duration-[var(--dur-fast)] hover:bg-[var(--paper-50)] sm:gap-4 sm:px-3"
+                              >
+                                <PaperThumb id={paper.id} width={24} />
+                                <div className="min-w-0 flex-1">
+                                  <div className="truncate text-[14px] font-semibold">{sittingName(paper)}</div>
+                                  <div className="mt-0.5 truncate text-[13px] text-[var(--ink-500)]">{[section.part, section.subtitle, `${section.questionCount} 题`, kind === "listening" && paper.hasAudio && "含录音"].filter(Boolean).join(" · ")}</div>
+                                </div>
+                                <div className="flex flex-none justify-end">
+                                  <Status row={row} />
+                                </div>
+                                <span className="inline-flex flex-none items-center justify-end gap-1 text-[13px] font-medium text-[var(--blue)] sm:w-14">
+                                  {action} <ArrowRight className="size-3.5 transition-transform duration-[var(--dur-fast)] group-hover:translate-x-0.5" />
+                                </span>
+                              </Link>
+                            );
+                          })}
+                        </div>
                       </div>
-                    </section>
-                  ))}
-                </div>
-                {showIndex && (
-                  <nav aria-label="跳到年份" className="sticky top-8 flex flex-col items-stretch gap-0.5 self-start">
-                    {years.map(({ year }) => (
-                      <a
-                        key={year}
-                        href={`#y${year}`}
-                        onClick={(e) => jumpToYear(e, year)}
-                        aria-current={curYear === year ? "true" : undefined}
-                        className={cn(
-                          "num relative flex h-10 items-center justify-center rounded-[8px] text-[13px] transition-colors",
-                          curYear === year
-                            ? "bg-white text-[var(--ink)] shadow-[var(--elev-1)] before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-[var(--blue)]"
-                            : "text-[var(--ink-500)] hover:text-[var(--ink)]",
-                        )}
-                      >
-                        {year}
-                      </a>
                     ))}
-                  </nav>
-                )}
-              </div>
+                  </PaperGroup>
+                ))}
+              </PaperGroups>
             </section>
           )}
         </>

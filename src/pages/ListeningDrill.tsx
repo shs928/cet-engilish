@@ -21,7 +21,7 @@ import {
   Waveform,
   X,
 } from "@phosphor-icons/react";
-import { Bubbles, PaperThumb, StickyTab, jumpToYear, useCurrentYear } from "@/components/paper-ui";
+import { Bubbles, PaperGroup, PaperGroups, PaperThumb } from "@/components/paper-ui";
 import { Badge, Button, Card, EmptyState, LoadingBlock, PageHeader } from "@/components/ui";
 import { WordText, WordTextProvider, type WordClick } from "@/components/WordText";
 import { AgentPanel, type AgentThread } from "@/exam/AgentPanel";
@@ -342,9 +342,6 @@ export function ListeningDrillPage() {
       }));
   }, [ieltsMode, filteredCatalog]);
 
-  const yearNums = useMemo(() => cetYears.map((y) => y.year), [cetYears]);
-  const curYear = useCurrentYear(yearNums);
-
   // 雅思模式按册次/套题分组与快速导航
   const ieltsGroups = useMemo(() => {
     if (!ieltsMode) return [];
@@ -370,32 +367,6 @@ export function ListeningDrillPage() {
       return { id: `ig${idx}`, groupLabel, shortTag, items };
     });
   }, [ieltsMode, filteredCatalog]);
-
-  const [curIeltsGroup, setCurIeltsGroup] = useState<string>("");
-  const ieltsGroupKey = ieltsGroups.map((g) => g.id).join(",");
-  useEffect(() => {
-    if (!ieltsMode || paperParam || !ieltsGroups.length) return;
-    let raf = 0;
-    const onScroll = () => {
-      cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => {
-        let cur = ieltsGroups[0]?.id ?? "";
-        for (const g of ieltsGroups) {
-          if ((document.getElementById(g.id)?.getBoundingClientRect().top ?? Infinity) <= 140) {
-            cur = g.id;
-          }
-        }
-        setCurIeltsGroup(cur);
-      });
-    };
-    onScroll();
-    addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      cancelAnimationFrame(raf);
-      removeEventListener("scroll", onScroll);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ieltsMode, paperParam, ieltsGroupKey]);
 
   return (
     <WordTextProvider onWord={onWord} marks>
@@ -529,187 +500,127 @@ export function ListeningDrillPage() {
                   <p className="py-12 text-center text-[14px] text-[var(--ink-500)]">没有符合当前筛选条件的试卷</p>
                 )}
 
-                {/* 书架区 + 右侧悬浮年份 / 册次导航 */}
                 {!ieltsMode ? (
-                  <div className={cn(cetYears.length > 2 && "grid grid-cols-[minmax(0,1fr)_48px] gap-4")}>
-                    <div className="space-y-6">
-                      {cetYears.map(({ year, sittings }) => (
-                        <section key={year} id={`y${year}`} className="grid scroll-mt-6 grid-cols-[36px_minmax(0,1fr)]">
-                          <StickyTab vertical className="sticky top-6 mt-3 self-start">
-                            <span className="num text-[16px] tracking-[0.04em]">{year}</span>
-                          </StickyTab>
-                          <div className="space-y-5 rounded-[14px] rounded-tl-[4px] bg-[var(--paper-200)]/60 p-4 shadow-[inset_0_1px_2px_rgba(28,35,48,0.06)]">
-                            {sittings.map(({ half, items }) => (
-                              <div key={half}>
-                                {half > 0 && (
-                                  <h3 className="mb-2.5 px-1 text-[14px] font-semibold text-[var(--ink-700)]">
-                                    {half === 1 ? "上半年" : "下半年"}
-                                  </h3>
-                                )}
-                                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-                                  {items.map((item) => {
-                                    const wrongHit = wrongTargets.find((w) => w.paperId === item.id);
-                                    const practicedCount = practicedSegMap.get(item.id)?.size ?? 0;
-                                    const split = item.title.match(/^(\d{4}年\d{1,2}月)(.+)$/);
-                                    const listenSec =
-                                      item.paper?.sections.find((s) => s.kind === "listening" && !s.from) ??
-                                      item.paper?.sections.find((s) => s.kind === "listening");
-
-                                    return (
-                                      <button
-                                        key={item.id}
-                                        type="button"
-                                        onClick={() => openSeg(item.id)}
-                                        className="card card-press flex items-center gap-3 p-3.5 text-left"
-                                      >
-                                        <PaperThumb id={item.id} width={68} frame />
-                                        <div className="min-w-0 flex-1">
-                                          {split ? (
-                                            <h4 className="text-[15px] leading-5 font-semibold text-[var(--ink)]">
-                                              {split[1]}
-                                              <span className="block truncate text-[13.5px] leading-5 font-medium text-[var(--ink-700)]">
-                                                {split[2]}
-                                              </span>
-                                            </h4>
-                                          ) : (
-                                            <h4 className="line-clamp-2 text-[15px] leading-5 font-semibold text-[var(--ink)]">
-                                              {item.title}
-                                            </h4>
-                                          )}
-                                          <p className="mt-0.5 truncate text-[12.5px] text-[var(--ink-500)]">
-                                            {listenSec?.questionCount ? `${listenSec.questionCount} 题听力 · 逐句原声` : "逐句听力精练"}
-                                          </p>
-                                          <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">
-                                            {practicedCount > 0 ? (
-                                              <span className="flex items-center gap-1.5 font-medium text-[var(--green-dark)]">
-                                                <Bubbles total={3} done={Math.min(3, practicedCount)} max={3} />
-                                                已练 <span className="num">{practicedCount}</span> 段
-                                              </span>
-                                            ) : (
-                                              <span className="text-[var(--ink-500)]">没练过</span>
-                                            )}
-                                            {wrongHit && (
-                                              <span className="num rounded-full bg-[var(--red-tint)] px-1.5 py-px text-[11px] font-semibold text-[var(--red)]">
-                                                错题 Q{wrongHit.qNumbers.slice(0, 3).join(",")}
-                                              </span>
-                                            )}
-                                          </div>
-                                        </div>
-                                      </button>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            ))}
-                          </div>
-                        </section>
-                      ))}
-                    </div>
-
-                    {cetYears.length > 2 && (
-                      <nav aria-label="跳到年份" className="sticky top-8 flex flex-col items-stretch gap-0.5 self-start">
-                        {cetYears.map(({ year }) => (
-                          <a
-                            key={year}
-                            href={`#y${year}`}
-                            onClick={(e) => jumpToYear(e, year)}
-                            aria-current={curYear === year ? "true" : undefined}
-                            className={cn(
-                              "num relative flex h-10 items-center justify-center rounded-[8px] text-[13px] transition-colors",
-                              curYear === year
-                                ? "bg-white text-[var(--ink)] shadow-[var(--elev-1)] before:absolute before:top-2.5 before:bottom-2.5 before:left-0 before:w-[3px] before:rounded-r-full before:bg-[var(--blue)]"
-                                : "text-[var(--ink-500)] hover:text-[var(--ink)]",
+                  <PaperGroups entries={cetYears.map(({ year }) => ({ id: `y${year}`, label: year }))} indexAfter={2}>
+                    {cetYears.map(({ year, sittings }) => (
+                      <PaperGroup key={year} id={`y${year}`} tab={year} heading={`${year} 年`} className="space-y-5">
+                        {sittings.map(({ half, items }) => (
+                          <div key={half}>
+                            {half > 0 && (
+                              <h3 className="mb-2.5 px-1 text-[14px] font-semibold text-[var(--ink-700)]">
+                                {half === 1 ? "上半年" : "下半年"}
+                              </h3>
                             )}
-                          >
-                            {year}
-                          </a>
-                        ))}
-                      </nav>
-                    )}
-                  </div>
-                ) : (
-                  <div className={cn(ieltsGroups.length > 2 && "grid grid-cols-[minmax(0,1fr)_52px] gap-4")}>
-                    <div className="space-y-6">
-                      {ieltsGroups.map(({ id: gid, groupLabel, shortTag, items }) => (
-                        <section key={gid} id={gid} className="grid scroll-mt-6 grid-cols-[36px_minmax(0,1fr)]">
-                          <StickyTab vertical className="sticky top-6 mt-3 self-start">
-                            <span className="num text-[14px] tracking-[0.02em]">{shortTag}</span>
-                          </StickyTab>
-                          <div className="rounded-[14px] rounded-tl-[4px] bg-[var(--paper-200)]/60 p-4 shadow-[inset_0_1px_2px_rgba(28,35,48,0.06)]">
-                            <h3 className="mb-3 px-1 text-[14px] font-semibold text-[var(--ink-700)]">{groupLabel}</h3>
                             <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
                               {items.map((item) => {
                                 const wrongHit = wrongTargets.find((w) => w.paperId === item.id);
+                                const practicedCount = practicedSegMap.get(item.id)?.size ?? 0;
+                                const split = item.title.match(/^(\d{4}年\d{1,2}月)(.+)$/);
+                                const listenSec =
+                                  item.paper?.sections.find((s) => s.kind === "listening" && !s.from) ??
+                                  item.paper?.sections.find((s) => s.kind === "listening");
+
                                 return (
-                                  <Card key={item.id} className="flex flex-col gap-3 p-4">
-                                    <div className="flex items-start justify-between gap-2">
-                                      <div className="min-w-0">
-                                        <h4 className="truncate text-[15px] font-semibold text-[var(--ink)]">{item.title}</h4>
-                                        {item.subLabel && (
-                                          <p className="mt-0.5 text-[12.5px] text-[var(--ink-500)]">{item.subLabel}</p>
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => openSeg(item.id)}
+                                    className="card card-press flex min-w-0 items-center gap-3 p-3 text-left sm:p-3.5"
+                                  >
+                                    <PaperThumb id={item.id} width={68} frame />
+                                    <div className="min-w-0 flex-1">
+                                      {split ? (
+                                        <h4 className="text-[15px] leading-5 font-semibold text-[var(--ink)]">
+                                          {split[1]}
+                                          <span className="block truncate text-[13.5px] leading-5 font-medium text-[var(--ink-700)]">
+                                            {split[2]}
+                                          </span>
+                                        </h4>
+                                      ) : (
+                                        <h4 className="line-clamp-2 text-[15px] leading-5 font-semibold text-[var(--ink)]">
+                                          {item.title}
+                                        </h4>
+                                      )}
+                                      <p className="mt-0.5 truncate text-[12.5px] text-[var(--ink-500)]">
+                                        {listenSec?.questionCount ? `${listenSec.questionCount} 题听力 · 逐句原声` : "逐句听力精练"}
+                                      </p>
+                                      <div className="mt-2 flex flex-wrap items-center gap-2 text-[12.5px]">
+                                        {practicedCount > 0 ? (
+                                          <span className="flex items-center gap-1.5 font-medium text-[var(--green-dark)]">
+                                            <Bubbles total={3} done={Math.min(3, practicedCount)} max={3} />
+                                            已练 <span className="num">{practicedCount}</span> 段
+                                          </span>
+                                        ) : (
+                                          <span className="text-[var(--ink-500)]">没练过</span>
+                                        )}
+                                        {wrongHit && (
+                                          <span className="num rounded-full bg-[var(--red-tint)] px-1.5 py-px text-[11px] font-semibold text-[var(--red)]">
+                                            错题 Q{wrongHit.qNumbers.slice(0, 3).join(",")}
+                                          </span>
                                         )}
                                       </div>
-                                      {wrongHit && (
-                                        <span className="num rounded-full bg-[var(--red-tint)] px-2 py-0.5 text-[11px] font-semibold text-[var(--red)]">
-                                          {wrongHit.qNumbers.length} 错题
-                                        </span>
-                                      )}
                                     </div>
-                                    <div className="mt-auto grid grid-cols-4 gap-1.5">
-                                      {item.segments.map((s) => {
-                                        const k = `${item.id}:${s.id}`;
-                                        const done = !!progress.dictation[k] || !!progress.shadowing[k]?.doneLines;
-                                        return (
-                                          <button
-                                            key={s.id}
-                                            type="button"
-                                            onClick={() => openSeg(item.id, s.id)}
-                                            className={cn(
-                                              "inline-flex h-8 items-center justify-center gap-1 rounded-[8px] border text-[12px] font-medium transition",
-                                              done
-                                                ? "border-[var(--green)]/40 bg-[var(--green-tint)] text-[var(--green-dark)]"
-                                                : "border-[var(--line)] bg-[var(--paper-50)] text-[var(--ink-700)] hover:border-[var(--blue-line)] hover:bg-white hover:text-[var(--blue)]",
-                                            )}
-                                          >
-                                            {s.label}
-                                            {done && <Check className="size-3" weight="bold" />}
-                                          </button>
-                                        );
-                                      })}
-                                    </div>
-                                  </Card>
+                                  </button>
                                 );
                               })}
                             </div>
                           </div>
-                        </section>
-                      ))}
-                    </div>
-
-                    {ieltsGroups.length > 2 && (
-                      <nav aria-label="跳到套题分组" className="sticky top-8 flex flex-col items-stretch gap-0.5 self-start">
-                        {ieltsGroups.map(({ id: gid, shortTag }) => (
-                          <a
-                            key={gid}
-                            href={`#${gid}`}
-                            onClick={(e) => {
-                              e.preventDefault();
-                              document.getElementById(gid)?.scrollIntoView({ behavior: "smooth", block: "start" });
-                            }}
-                            aria-current={curIeltsGroup === gid ? "true" : undefined}
-                            className={cn(
-                              "num relative flex h-9 items-center justify-center rounded-[8px] px-1 text-[12.5px] transition-colors",
-                              curIeltsGroup === gid
-                                ? "bg-white text-[var(--ink)] shadow-[var(--elev-1)] before:absolute before:top-2 before:bottom-2 before:left-0 before:w-[3px] before:rounded-r-full before:bg-[var(--blue)]"
-                                : "text-[var(--ink-500)] hover:text-[var(--ink)]",
-                            )}
-                          >
-                            {shortTag}
-                          </a>
                         ))}
-                      </nav>
-                    )}
-                  </div>
+                      </PaperGroup>
+                    ))}
+                  </PaperGroups>
+                ) : (
+                  <PaperGroups entries={ieltsGroups.map(({ id, groupLabel, shortTag }) => ({ id, label: groupLabel, short: shortTag }))} label="跳到套题分组" indexAfter={2}>
+                    {ieltsGroups.map(({ id: gid, groupLabel, shortTag, items }) => (
+                      <PaperGroup key={gid} id={gid} tab={shortTag}>
+                        <h3 className="mb-3 px-1 text-[14px] font-semibold text-[var(--ink-700)]">{groupLabel}</h3>
+                        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                          {items.map((item) => {
+                            const wrongHit = wrongTargets.find((w) => w.paperId === item.id);
+                            return (
+                              <Card key={item.id} className="flex flex-col gap-3 p-4">
+                                <div className="flex items-start justify-between gap-2">
+                                  <div className="min-w-0">
+                                    <h4 className="truncate text-[15px] font-semibold text-[var(--ink)]">{item.title}</h4>
+                                    {item.subLabel && (
+                                      <p className="mt-0.5 text-[12.5px] text-[var(--ink-500)]">{item.subLabel}</p>
+                                    )}
+                                  </div>
+                                  {wrongHit && (
+                                    <span className="num rounded-full bg-[var(--red-tint)] px-2 py-0.5 text-[11px] font-semibold text-[var(--red)]">
+                                      {wrongHit.qNumbers.length} 错题
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-auto grid grid-cols-4 gap-1.5">
+                                  {item.segments.map((s) => {
+                                    const k = `${item.id}:${s.id}`;
+                                    const done = !!progress.dictation[k] || !!progress.shadowing[k]?.doneLines;
+                                    return (
+                                      <button
+                                        key={s.id}
+                                        type="button"
+                                        onClick={() => openSeg(item.id, s.id)}
+                                        className={cn(
+                                      "inline-flex min-h-11 items-center justify-center gap-1 rounded-[8px] border text-[12px] font-medium transition md:min-h-8",
+                                          done
+                                            ? "border-[var(--green)]/40 bg-[var(--green-tint)] text-[var(--green-dark)]"
+                                            : "border-[var(--line)] bg-[var(--paper-50)] text-[var(--ink-700)] hover:border-[var(--blue-line)] hover:bg-white hover:text-[var(--blue)]",
+                                        )}
+                                      >
+                                        {s.label}
+                                        {done && <Check className="size-3" weight="bold" />}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </Card>
+                            );
+                          })}
+                        </div>
+                      </PaperGroup>
+                    ))}
+                  </PaperGroups>
                 )}
               </div>
             )}
